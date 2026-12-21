@@ -1,0 +1,6 @@
+node_modules/
+dist/
+scripts/verify-*.png
+scripts/_*
+.DS_Store
+Thumbs.db
