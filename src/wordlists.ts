@@ -4,12 +4,14 @@ import cet6 from './assets/wordlists/cet6.json';
 import toefl from './assets/wordlists/toefl.json';
 import hongbaoshu from './assets/wordlists/hongbaoshu.json';
 import toeic from './assets/wordlists/toeic.json';
+import collins from './assets/wordlists/collins.json';
 
 export const BUILT_IN_BOOKS: Book[] = [
   cet6 as Book,
   toefl as Book,
   hongbaoshu as Book,
   toeic as Book,
+  collins as Book,
 ];
 
 // 收藏词条仅存 word/phonetic/meaning/pos/bookId/unitId，例句和词书注释不在数据库而在内置词表 JSON 中。
