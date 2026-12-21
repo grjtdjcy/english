@@ -1,5 +1,5 @@
 // 把 data-src 下的原始词典 JSON（word / us / uk / translations / sentences）
-// 转成本应用的词书格式：src/assets/wordlists/cet6.json 与 toefl.json
+// 转成本应用的词书格式：src/assets/wordlists/cet6.json（托福/考研/托业改由 build-anki-wordlists.py 生成）
 // 数据来源：https://github.com/KyleBing/dict （book-json-sentence，新东方六级词汇 / 新东方 TOEFL 词汇）
 import fs from 'node:fs';
 import path from 'node:path';
@@ -107,11 +107,4 @@ convert('CET6_3.json', {
   level: 'CET-6',
   levelName: '新东方六级词汇 · 乱序',
   description: '大学英语六级核心词汇，含音标、释义与例句',
-});
-convert('TOEFL_3.json', {
-  id: 'toefl',
-  name: '托福绿宝书',
-  level: 'TOEFL',
-  levelName: '新东方 TOEFL 词汇 · 乱序',
-  description: '托福词汇词根+联想记忆法（绿宝书）全量词表，含音标、释义与例句',
 });

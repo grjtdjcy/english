@@ -9,7 +9,8 @@
     "build:single": "vite build && node scripts/inline-single.mjs",
     "preview": "vite preview",
     "wordlists": "node scripts/build-wordlists.mjs",
-    "hongbaoshu": "node scripts/build-hongbaoshu.mjs"
+    "hongbaoshu": "node scripts/build-hongbaoshu.mjs",
+    "wordlists:anki": "python scripts/build-anki-wordlists.py"
   },
   "dependencies": {
     "react": "^18.3.1",

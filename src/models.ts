@@ -14,6 +14,8 @@ export interface Word {
   /** 词性，如 vt / n / adj，可多个用 / 分隔 */
   pos: string;
   examples?: ExampleSentence[];
+  /** 词书自带的助记/搭配/派生/真题等，展示在「注释」弹窗中 */
+  notes?: string[];
 }
 
 export interface Unit {

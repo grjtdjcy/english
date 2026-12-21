@@ -48,7 +48,9 @@ export default function ListeningScreen({ book, unit, wordList, isFavoriteMode, 
     && pb.unitName === currentName
     && pb.bookId === book.id
     && pb.unitId === unit.id
-    && pb.totalWords === words.length;
+    && pb.totalWords === words.length
+    // 收藏列表共用同一 unitId：用户点了具体某词时，位置不一致就必须重新开始，而不是沿用旧会话
+    && (startIndex === undefined || startIndex === pb.currentIndex);
   const hasStarted = useRef(false);
   // 当前显示的例句序号（0=第一句，1=第二句）
   const [activeExample, setActiveExample] = useState(0);
@@ -439,7 +441,7 @@ export default function ListeningScreen({ book, unit, wordList, isFavoriteMode, 
               className={`player-note-btn ${noteExists ? 'has-note' : ''}`}
               style={{ marginLeft: 'auto' }}
               onClick={(e) => { e.stopPropagation(); openNote(cur); }}
-              title={noteExists ? '查看/编辑注释' : '添加注释'}
+              title={noteExists ? '查看/编辑注释' : (cur.notes && cur.notes.length > 0 ? '查看词书注释 / 添加笔记' : '添加注释')}
             >
               注释{noteExists ? ' ●' : ''}
             </button>
@@ -511,12 +513,19 @@ export default function ListeningScreen({ book, unit, wordList, isFavoriteMode, 
         <div className="modal-overlay" onClick={() => setNoteTarget(null)}>
           <div className="modal-box note-modal-box" onClick={e => e.stopPropagation()}>
             <h3 className="modal-title">注释 · {noteTarget.word}</h3>
+            {noteTarget.notes && noteTarget.notes.length > 0 && (
+              <div className="note-auto">
+                <div className="note-auto-title">词书注释</div>
+                {noteTarget.notes.map((line, i) => (
+                  <div key={i} className="note-auto-line">{line}</div>
+                ))}
+              </div>
+            )}
             <textarea
               className="modal-input note-textarea"
-              placeholder="写下你的笔记、搭配、易错提醒…"
+              placeholder={noteTarget.notes && noteTarget.notes.length > 0 ? '写下你自己的笔记、易错提醒…' : '写下你的笔记、搭配、易错提醒…'}
               value={noteText}
               onChange={e => setNoteText(e.target.value)}
-              autoFocus
             />
             <div className="modal-btns">
               {noteTargetExists && (

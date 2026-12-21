@@ -4,3 +4,4 @@ scripts/verify-*.png
 scripts/_*
 .DS_Store
 Thumbs.db
+data-src/_anki/
