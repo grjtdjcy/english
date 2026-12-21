@@ -2,10 +2,12 @@ import type { Book, ExampleSentence } from './models';
 
 import cet6 from './assets/wordlists/cet6.json';
 import toefl from './assets/wordlists/toefl.json';
+import hongbaoshu from './assets/wordlists/hongbaoshu.json';
 
 export const BUILT_IN_BOOKS: Book[] = [
   cet6 as Book,
   toefl as Book,
+  hongbaoshu as Book,
 ];
 
 // 收藏词条仅存 word/phonetic/meaning/pos/bookId/unitId，例句不在数据库而在内置词表 JSON 中。

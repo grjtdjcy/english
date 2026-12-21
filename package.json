@@ -8,7 +8,8 @@
     "build": "vite build",
     "build:single": "vite build && node scripts/inline-single.mjs",
     "preview": "vite preview",
-    "wordlists": "node scripts/build-wordlists.mjs"
+    "wordlists": "node scripts/build-wordlists.mjs",
+    "hongbaoshu": "node scripts/build-hongbaoshu.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

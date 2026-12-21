@@ -531,13 +531,37 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   // startPlayback 在本回调之后定义，用 ref 打破循环依赖
   const startPlaybackRef = useRef<((words: Word[], name: string, startIndex?: number, bid?: string, uid?: string, level?: string) => void) | null>(null);
 
+  // 恢复上次会话：只回到播放器并停在上次位置（暂停态），不自动放音，等用户点播放
   const resumeSession = useCallback(() => {
     if (!savedSession) return;
     const s = savedSession;
-    const nextIdx = (s.idx + 1) % s.words.length;
-    startPlaybackRef.current?.(s.words, s.unitName, nextIdx, s.bookId, s.unitId, s.level || '');
+    if (!s.words || s.words.length === 0) { setSavedSession(null); return; }
+    const nextIdx = Math.max(0, Math.min(s.words.length - 1, Number.isFinite(s.idx) ? s.idx : 0));
+
+    // 作废旧朗读（如果有），但不要解锁音频或开始播放
+    genRef.current++;
+    cancelRef.current = true;
+    stopCurrentVoice();
+    cancelRef.current = false;
+
+    wordsRef.current = s.words;
+    idxRef.current = nextIdx;
+    unitNameRef.current = s.unitName;
+    bookIdRef.current = s.bookId;
+    unitIdRef.current = s.unitId;
+    bookLevelRef.current = s.level || '';
+    playingRef.current = false;
+
+    setTotalWords(s.words.length);
+    setUnitName(s.unitName);
+    setBookId(s.bookId);
+    setUnitId(s.unitId);
+    setCurrentIndex(nextIdx);
+    setHasSession(true);
+    setIsPlaying(false);
+    setSpeakingType('idle');
     setSavedSession(null);
-  }, [savedSession]);
+  }, [savedSession, stopCurrentVoice]);
 
   const dismissSavedSession = useCallback(() => {
     setSavedSession(null);
@@ -582,7 +606,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     setSavedSession(null);
     playingRef.current = true;
     // 播放开始立即持久化，不等朗读完成
-    dualSave(words, Math.max(0, startIndex - 1), name, bid, uid, level);
+    dualSave(words, Math.max(0, startIndex), name, bid, uid, level);
     run(gen);
   }, [run, stopCurrentVoice, unlockAudio]);
 

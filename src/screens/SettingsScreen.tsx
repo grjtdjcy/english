@@ -322,7 +322,7 @@ export default function SettingsScreen({ onBooksClick, onFavoritesClick }: Props
           专为英语学习设计的随身听应用，本地离线可用。
         </div>
         <div className="setting-desc" style={{ lineHeight: 1.8, marginBottom: 4 }}>
-          · 内置《大学英语六级词汇》2345 词、《托福绿宝书》4264 词<br />
+          · 内置《大学英语六级词汇》2345 词、《托福绿宝书》4264 词、《考研红宝书》6210 词<br />
           · 分单元循环播放，支持收藏、文件夹分类与注释<br />
           · 英文 / 中文朗读次数与语速独立调节<br />
           · 无需登录，数据保存在本机（{storageMode === 'idb' ? 'IndexedDB' : storageMode === 'local' ? 'localStorage' : '仅本次会话内存'}）
@@ -334,7 +334,7 @@ export default function SettingsScreen({ onBooksClick, onFavoritesClick }: Props
           </div>
         )}
         <div className="setting-desc" style={{ marginTop: 4 }}>
-          词库来源：新东方六级词汇 / 新东方 TOEFL 词汇（绿宝书）
+          词库来源：新东方六级词汇 / 新东方 TOEFL 词汇（绿宝书）/ 考研英语红宝书
         </div>
       </div>
     </div>
