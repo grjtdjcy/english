@@ -6,7 +6,7 @@
   75315103.apkg   2024红宝书考研词汇（必考词+基础词+超纲词）
   44166065.apkg   新托业词汇本领书（第三版）
 """
-import os, re, json, html, sqlite3, zipfile, tempfile, shutil, sys, collections
+import os, re, json, html, sqlite3, zipfile, tempfile, shutil, sys, collections, random
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'data-src', '_anki')
@@ -14,6 +14,21 @@ OUT = os.path.join(ROOT, 'src', 'assets', 'wordlists')
 os.makedirs(OUT, exist_ok=True)
 
 CJK_RE = re.compile(r'[\u4e00-\u9fff]')
+
+# 乱序种子：固定值保证每次重建得到同样的乱序结果
+SHUFFLE_SEED = 20261222
+
+
+def shuffle_units_in_place(units, rng):
+    """同一等级内所有词打乱后，按原各单元词数切回（单元 id/名称/数量不变）。"""
+    sizes = [len(u['words']) for u in units]
+    pool = [w for u in units for w in u['words']]
+    rng.shuffle(pool)
+    pos = 0
+    for u, size in zip(units, sizes):
+        u['words'] = pool[pos:pos + size]
+        pos += size
+    return units
 
 
 def clean_text(s):
@@ -357,13 +372,36 @@ def build_kaoyan(notes):
         m = re.search(r'(\d+)', grp)
         suffix = f'{int(m.group(1)):02d}' if m else (grp.split()[-1] if grp.split() else 'x')
         units.append({'id': f'{prefix}_{suffix}', 'name': grp, 'words': words})
+
+    # 乱序：三个等级（必考词/基础词/超纲词）分别保持不变，只在等级内部打乱；
+    # 每个等级打乱后按原各单元词数切回原单元。超纲词原本按字母分单元，乱序后字母不再对应，
+    # 统一改名为「超纲词 Unit 01..N」。
+    cg_no = 0
+    for u in units:
+        if u['id'].startswith('kaoyan_cg_'):
+            cg_no += 1
+            u['id'] = f'kaoyan_cg_{cg_no:02d}'
+            u['name'] = f'超纲词 Unit {cg_no:02d}'
+    rng = random.Random(SHUFFLE_SEED)
+    levels = []
+    cur_level = None
+    for u in units:
+        lv = u['name'].split()[0]
+        if lv != cur_level:
+            levels.append([])
+            cur_level = lv
+        levels[-1].append(u)
+    units = []
+    for lv_units in levels:
+        units.extend(shuffle_units_in_place(lv_units, rng))
+
     total = sum(len(u['words']) for u in units)
     return {
         'id': 'hongbaoshu',
         'name': '考研红宝书',
         'level': '考研',
         'levelName': '考研英语词汇 · 红宝书（2024）',
-        'description': f'2024 考研英语红宝书（必考词 + 基础词 + 超纲词），含音标、释义、例句、助记、词组、词根与真题（共 {total} 词，分 {len(units)} 个单元）',
+        'description': f'2024 考研英语红宝书（必考词 + 基础词 + 超纲词，各等级内部乱序），含音标、释义、例句、助记、词组、词根与真题（共 {total} 词，分 {len(units)} 个单元）',
         'units': units,
     }
 
@@ -422,7 +460,8 @@ def build_toeic(notes):
         if en_def:
             w['notes'] = ['英文释义：' + en_def]
         words.append(w)
-    # 按 60 词一单元切分
+    # 乱序后再按 60 词一单元切分
+    random.Random(SHUFFLE_SEED).shuffle(words)
     UNIT = 60
     units = []
     for i in range(0, len(words), UNIT):
@@ -437,7 +476,7 @@ def build_toeic(notes):
         'name': '托业词汇',
         'level': '托业',
         'levelName': '托业词汇 · 本领书（第三版）',
-        'description': f'新托业词汇本领书（第三版），含音标、词性、中英释义与例句（共 {len(words)} 词，分 {len(units)} 个单元）',
+        'description': f'新托业词汇本领书（第三版），乱序编排，含音标、词性、中英释义与例句（共 {len(words)} 词，分 {len(units)} 个单元）',
         'units': units,
     }, bad
 
