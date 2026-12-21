@@ -5,8 +5,8 @@ import {
 } from './db';
 import type { FavoriteWord, FavoriteFolder, WordNote, AppSettings } from './models';
 
-export const SUPABASE_URL = 'https://bruoxdrulyrnamoxtuxw.supabase.co';
-export const SUPABASE_ANON_KEY = 'sb_publishable_AwvrMPtniD795AA7UX5ieQ_GFKewks2';
+export const SUPABASE_URL = 'https://kzomycrockniypoivgwx.supabase.co';
+export const SUPABASE_ANON_KEY = 'sb_publishable_neWNjFnu6e5xLgVnZIK7Rw_UI4z3hDd';
 const TABLE = 'en_sync_state';
 const ROW_ID = 'default';
 const TIMEOUT_MS = 15000;
