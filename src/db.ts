@@ -1,4 +1,4 @@
-import type { FavoriteWord, FavoriteFolder, AppSettings, Word, WordNote, ReviewSchedule } from './models';
+import type { FavoriteWord, FavoriteFolder, AppSettings, Word, WordNote, ReviewSchedule, SrsCard, SrsLog, SrsSettings } from './models';
 
 export interface PlaybackSession {
   id: string; // 固定 'current'
@@ -34,6 +34,10 @@ interface DBState {
   playbackSession: PlaybackSession | null;
   dailyUsage: Record<string, number>;
   tombstones: Tombstones;
+  /** Anki 式记忆：卡片表（key=正常化单词）与复习日志、设置 */
+  srsCards: Record<string, SrsCard>;
+  srsLogs: SrsLog[];
+  srsSettings: SrsSettings;
 }
 
 // 与云端交换的完整快照
@@ -44,6 +48,14 @@ export interface SyncSnapshot extends DBState {
 
 const EMPTY_TOMBSTONES = (): Tombstones => ({ favorites: {}, folders: {}, notes: {} });
 
+export const DEFAULT_SRS_SETTINGS: SrsSettings = {
+  newPerDay: 10,
+  maxReviews: 100,
+  learnSteps: [1, 10],
+  relearnSteps: [10],
+  easyUnfavorite: true,
+};
+
 const EMPTY_STATE = (): DBState => ({
   favorites: [],
   folders: [],
@@ -53,6 +65,9 @@ const EMPTY_STATE = (): DBState => ({
   playbackSession: null,
   dailyUsage: {},
   tombstones: EMPTY_TOMBSTONES(),
+  srsCards: {},
+  srsLogs: [],
+  srsSettings: { ...DEFAULT_SRS_SETTINGS },
 });
 
 export type StorageMode = 'idb' | 'local' | 'memory';
@@ -143,6 +158,9 @@ function applyLoaded(d: Partial<DBState> | null): void {
   if (!state.tombstones.folders) state.tombstones.folders = {};
   if (!state.tombstones.notes) state.tombstones.notes = {};
   if (typeof state.settingsUpdatedAt !== 'number') state.settingsUpdatedAt = 0;
+  if (!state.srsCards || typeof state.srsCards !== 'object') state.srsCards = {};
+  if (!Array.isArray(state.srsLogs)) state.srsLogs = [];
+  state.srsSettings = { ...DEFAULT_SRS_SETTINGS, ...(state.srsSettings || {}) };
 }
 
 /** 写入当前后端；失败时逐级降级（IndexedDB → localStorage → 内存） */
@@ -275,6 +293,14 @@ export async function removeFavorite(wordId: string): Promise<void> {
   if (i < 0) return;
   state.favorites.splice(i, 1);
   state.tombstones.favorites[wordId] = Date.now();
+  await persist();
+}
+
+/** 撤销“简单取消收藏”：用快照把收藏记录（同 id）写回 */
+export async function restoreFavorite(fav: FavoriteWord): Promise<void> {
+  if (state.favorites.some(f => f.id === fav.id)) return;
+  state.favorites.push({ ...fav });
+  delete state.tombstones.favorites[fav.id];
   await persist();
 }
 
@@ -411,6 +437,9 @@ export function exportSnapshot(): SyncSnapshot {
     playbackSession: state.playbackSession,
     dailyUsage: state.dailyUsage,
     tombstones: state.tombstones,
+    srsCards: state.srsCards,
+    srsLogs: state.srsLogs,
+    srsSettings: state.srsSettings,
   });
 }
 
@@ -425,10 +454,62 @@ export async function applySnapshot(snap: SyncSnapshot): Promise<void> {
     playbackSession: snap.playbackSession ?? null,
     dailyUsage: snap.dailyUsage ?? {},
     tombstones: snap.tombstones ?? EMPTY_TOMBSTONES(),
+    srsCards: snap.srsCards ?? {},
+    srsLogs: snap.srsLogs ?? [],
+    srsSettings: { ...DEFAULT_SRS_SETTINGS, ...(snap.srsSettings ?? {}) },
   };
   if (!state.tombstones.favorites) state.tombstones.favorites = {};
   if (!state.tombstones.folders) state.tombstones.folders = {};
   if (!state.tombstones.notes) state.tombstones.notes = {};
+  await persist();
+}
+
+// ═══ Anki 式记忆复习（独立卡片，不限于收藏） ═══
+
+export function getAllSrsCards(): SrsCard[] {
+  return Object.values(state.srsCards).sort((a, b) => a.due - b.due);
+}
+
+export function getSrsCard(key: string): SrsCard | null {
+  return state.srsCards[key] ?? null;
+}
+
+export async function saveSrsCard(card: SrsCard): Promise<void> {
+  state.srsCards[card.key] = card;
+  await persist();
+}
+
+export function getSrsLogs(): SrsLog[] {
+  return state.srsLogs;
+}
+
+export async function appendSrsLog(log: SrsLog): Promise<void> {
+  state.srsLogs.push(log);
+  // 日志最多保留最近 5000 条，避免无限膨胀
+  if (state.srsLogs.length > 5000) state.srsLogs = state.srsLogs.slice(-5000);
+  await persist();
+}
+
+export function getSrsSettings(): SrsSettings {
+  return { ...DEFAULT_SRS_SETTINGS, ...state.srsSettings };
+}
+
+export async function saveSrsSettings(patch: Partial<SrsSettings>): Promise<void> {
+  state.srsSettings = { ...DEFAULT_SRS_SETTINGS, ...state.srsSettings, ...patch };
+  await persist();
+}
+
+/** 清空记忆数据（卡片+日志），用于重置 */
+export async function resetSrsData(): Promise<void> {
+  state.srsCards = {};
+  state.srsLogs = [];
+  await persist();
+}
+
+/** 删除某张记忆卡片（收藏被删时可选择不改卡片；供“重置/删除进度”用） */
+export async function deleteSrsCard(key: string): Promise<void> {
+  if (!(key in state.srsCards)) return;
+  delete state.srsCards[key];
   await persist();
 }
 

@@ -3,7 +3,8 @@ import {
   exportSnapshot, applySnapshot,
   type SyncSnapshot,
 } from './db';
-import type { FavoriteWord, FavoriteFolder, WordNote, AppSettings } from './models';
+import { DEFAULT_SRS_SETTINGS } from './db';
+import type { FavoriteWord, FavoriteFolder, WordNote, AppSettings, SrsCard, SrsLog, SrsSettings } from './models';
 
 export const SUPABASE_URL = 'https://kzomycrockniypoivgwx.supabase.co';
 export const SUPABASE_ANON_KEY = 'sb_publishable_neWNjFnu6e5xLgVnZIK7Rw_UI4z3hDd';
@@ -127,6 +128,33 @@ export function mergeSnapshots(a: SyncSnapshot, b: SyncSnapshot): SyncSnapshot {
     dailyUsage[day] = Math.max(dailyUsage[day] ?? 0, sec ?? 0);
   }
 
+  // 记忆卡片：按 key 合并，updatedAt/最近复习时间新的胜出（两端复习都保留较新的卡片状态）
+  const cardMap = new Map<string, SrsCard>();
+  for (const c of [...Object.values(a.srsCards ?? {}), ...Object.values(b.srsCards ?? {})]) {
+    if (!c || !c.key) continue;
+    const prev = cardMap.get(c.key);
+    const curTime = Math.max(c.updatedAt ?? 0, c.lastReviewedAt ?? 0);
+    const prevTime = prev ? Math.max(prev.updatedAt ?? 0, prev.lastReviewedAt ?? 0) : -1;
+    if (!prev || curTime > prevTime) cardMap.set(c.key, c);
+  }
+  const srsCards: Record<string, SrsCard> = {};
+  for (const [k, c] of cardMap) srsCards[k] = c;
+
+  // 复习日志：按 id 并集去重，保留最近 5000 条
+  const logMap = new Map<string, SrsLog>();
+  for (const l of [...(a.srsLogs ?? []), ...(b.srsLogs ?? [])]) {
+    if (!l || !l.id) continue;
+    if (!logMap.has(l.id)) logMap.set(l.id, l);
+  }
+  const srsLogs = [...logMap.values()].sort((x, y) => (x.at ?? 0) - (y.at ?? 0)).slice(-5000);
+
+  // 记忆设置：整组取最近保存的一份（无更新时间记录，合并时以本端为准保守处理）
+  const srsSettings: SrsSettings = {
+    ...DEFAULT_SRS_SETTINGS,
+    ...(b.srsSettings ?? {}),
+    ...(a.srsSettings ?? {}),
+  };
+
   return {
     version: 1,
     syncedAt: Date.now(),
@@ -138,6 +166,9 @@ export function mergeSnapshots(a: SyncSnapshot, b: SyncSnapshot): SyncSnapshot {
     playbackSession,
     dailyUsage,
     tombstones,
+    srsCards,
+    srsLogs,
+    srsSettings,
   };
 }
 

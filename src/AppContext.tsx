@@ -95,7 +95,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     const shouldCount = () =>
       playbackState.isPlaying ||
-      ((uiState.page === 'listening' || uiState.page === 'review') && document.visibilityState === 'visible' && document.hasFocus());
+      ((uiState.page === 'listening' || uiState.page === 'memory') && document.visibilityState === 'visible' && document.hasFocus());
 
     let last = Date.now();
     let counting = shouldCount();

@@ -90,7 +90,7 @@ if (hasStorageErr) {
   await page.waitForTimeout(400);
   log('folder tabs:', (await page.locator('.folder-tabs').innerText()).replace(/\n/g, ' | '));
   // settings
-  await page.locator('.tab').nth(2).click();
+  await page.locator('.tab', { hasText: '设置' }).click();
   await page.waitForTimeout(600);
   log('settings head:', (await page.locator('.screen').innerText()).slice(0, 180).replace(/\n/g, ' | '));
   await shot('6-settings');

@@ -299,7 +299,7 @@ export default function SettingsScreen({ onBooksClick, onFavoritesClick }: Props
         <div className="setting-label">语音合成引擎</div>
         <div className="setting-desc">
           {settings.ttsEngine === 'online'
-            ? '当前：在线语音（需联网；英文/中文/日文均自动尝试多线路，失败时自动改用系统语音）'
+            ? '当前：在线语音（需联网；英文用有道词典发音，中文/日文用微软 Edge 自然音色，失败自动切换线路与系统语音）'
             : '当前：系统语音（离线，使用设备自带 TTS 引擎；需系统安装英文、中文与日语语音包）'}
         </div>
         <div className="repeat-row" style={{ marginTop: 8 }}>
@@ -323,7 +323,7 @@ export default function SettingsScreen({ onBooksClick, onFavoritesClick }: Props
       }}>
         <div className="setting-desc" style={{ lineHeight: 1.8, marginBottom: 0 }}>
           <span style={{ color: '#92400e' }}>
-            <strong>如听不到声音：</strong>1. 在线语音需要联网，可先切换「系统语音」对比。2. 安卓（vivo/小米等）在设置中搜索<strong>「文字转语音输出」</strong>，iPhone 搜索<strong>「朗读内容」</strong>，确认已安装英文、中文与日语语音。3. 媒体音量是否打开、是否处于静音模式。4. 仍无声请<strong>重启设备</strong>或换浏览器打开。
+            <strong>如听不到声音：</strong>1. 在线语音需要联网（日语/中文优先使用微软 Edge 音色，需能访问 jcongyuanjp.study），失败会自动改用有道/Google 或系统语音。2. 安卓（vivo/小米等）在设置中搜索<strong>「文字转语音输出」</strong>，iPhone 搜索<strong>「朗读内容」</strong>，确认已安装英文、中文与日语语音。3. 媒体音量是否打开、是否处于静音模式。4. 仍无声请<strong>重启设备</strong>或换浏览器打开。
           </span>
         </div>
       </div>
@@ -358,7 +358,7 @@ export default function SettingsScreen({ onBooksClick, onFavoritesClick }: Props
           · 内置《大学英语六级词汇》2345 词、《托福绿宝书》4127 词、《考研红宝书》6105 词、《托业词汇本领书》1191 词、《柯林斯星级词汇》7956 词<br />
           · 分单元循环播放，支持收藏、文件夹分类与注释<br />
           · 考研红宝书 / 托业词汇带日语词与假名标注，朗读顺序：英 → 日 → 中 → 英例句 → 中例句<br />
-          · 收藏支持 Anki 式记忆复习（重复 / 认识 / 简单，简单即取消收藏）<br />
+          · 底部「记忆」Tab：Anki 式间隔复习，可从任意词书/单元或收藏学习（先回忆→显示答案→重复/认识/简单，简单即取消收藏）<br />
           · 英文 / 中文 / 日文朗读次数与语速独立调节<br />
           · 无需登录，数据保存在本机（{storageMode === 'idb' ? 'IndexedDB' : storageMode === 'local' ? 'localStorage' : '仅本次会话内存'}）
           <br />· 点底部「同步」按钮即可在多台设备间合并数据（需联网）

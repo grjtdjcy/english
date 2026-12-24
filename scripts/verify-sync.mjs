@@ -72,7 +72,7 @@ async function run(name, setupRoute) {
   await B.page.locator('.tab-sync').click();
   await B.page.waitForSelector('.sync-toast', { timeout: 5000 });
   console.log('B sync toast:', await B.page.locator('.sync-toast').innerText());
-  await B.page.locator('.tab').nth(1).click();
+  await B.page.locator('.tab', { hasText: '收藏' }).click();
   await B.page.waitForTimeout(400);
   const favBody = await B.page.locator('body').innerText();
   console.log('B favorites has word:', savedWord, favBody.includes(savedWord), '| errs:', A.errs, B.errs);

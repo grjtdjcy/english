@@ -922,3 +922,90 @@ html, body, #root {
   font-size: 15px; font-weight: 700; cursor: pointer;
 }
 .review-done-btn.secondary { background: none; border: 1px solid var(--lp-ex-btn-border); color: var(--lp-ex-btn); }
+
+/* ═══ 记忆（Anki 式）独立页面 ═══ */
+.mem-screen { background: var(--bg); }
+.mem-hero {
+  background: linear-gradient(135deg, #1A1A2E 0%, #2E2E5C 100%);
+  color: #FFF; padding: 20px 18px 16px; border-radius: 0 0 22px 22px;
+}
+.mem-hero-title { font-size: 26px; font-weight: 800; }
+.mem-hero-sub { font-size: 12px; color: #B8B8D8; margin-top: 4px; }
+.mem-today-row { display: flex; gap: 8px; margin-top: 14px; }
+.mem-stat { flex: 1; background: rgba(255,255,255,0.08); border-radius: 12px; padding: 10px 8px; text-align: center; }
+.mem-stat-num { font-size: 22px; font-weight: 800; color: #FFB199; }
+.mem-stat-label { font-size: 11px; color: #C8C8E0; margin-top: 2px; }
+.mem-hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.mem-start-btn {
+  flex: 1; min-width: 140px; padding: 12px 14px; border: none; border-radius: 12px;
+  background: var(--accent); color: #FFF; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.mem-link-btn {
+  padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.25);
+  background: rgba(255,255,255,0.08); color: #FFF; font-size: 12px; cursor: pointer;
+}
+.mem-link-btn.danger { border-color: rgba(231,76,60,0.6); color: #FF8A80; margin-top: 8px; }
+.mem-section-title { font-size: 13px; font-weight: 700; color: var(--text-light); margin: 16px 16px 8px; }
+.mem-scope-list { padding: 0 16px; display: flex; flex-direction: column; gap: 8px; }
+.mem-book { background: var(--bg-card); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+.mem-scope {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  background: var(--bg-card); border: none; border-radius: 12px; box-shadow: var(--shadow);
+  padding: 13px 14px; text-align: left; cursor: pointer;
+}
+.mem-book .mem-scope { box-shadow: none; border-radius: 0; }
+.mem-scope:disabled { opacity: 0.5; }
+.mem-scope-name { font-size: 15px; font-weight: 700; color: var(--text); }
+.mem-scope-meta { font-size: 12px; color: var(--text-light); white-space: nowrap; }
+.mem-unit-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; }
+.mem-unit-btn {
+  padding: 7px 10px; border-radius: 10px; border: none; background: #F0F0F5;
+  font-size: 12px; font-weight: 600; color: #555; cursor: pointer;
+}
+.mem-unit-btn span { color: #999; font-weight: 500; }
+.mem-unit-all { background: var(--accent); color: #FFF; }
+.mem-unit-all span { color: #FFE0D2; }
+.mem-settings-card { margin: 12px 16px 0; cursor: default; }
+.mem-sec-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+.mem-set-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; color: var(--text); }
+.mem-set-row > span:first-child { margin-right: auto; }
+.repeat-opt.small { padding: 6px 10px; font-size: 13px; }
+.mem-stats { padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+.mem-card { background: var(--bg-card); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); }
+.mem-grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
+.mem-grid4 b { display: block; font-size: 20px; color: var(--text); }
+.mem-grid4 span { font-size: 11px; color: var(--text-light); }
+.mem-rate { font-size: 12px; line-height: 1.7; color: var(--text-light); margin-top: 8px; }
+.mem-rate b { color: var(--accent); }
+.mem-bars { display: flex; align-items: flex-end; gap: 4px; height: 124px; margin-top: 8px; }
+.mem-bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; }
+.mem-bar-val { font-size: 9px; color: #AAA; }
+.mem-bar { width: 62%; max-width: 22px; background: var(--accent); border-radius: 5px 5px 2px 2px; }
+.mem-bar.forecast { background: #7B9FE0; }
+.mem-bar-day { font-size: 9px; color: #BBB; }
+.mem-tool-btn {
+  background: rgba(255,255,255,0.12); border: none; border-radius: 8px; color: #FFF;
+  font-size: 12px; padding: 6px 10px; cursor: pointer;
+}
+.mem-tool-btn:disabled { opacity: 0.5; }
+.review-question-hint {
+  margin-top: 18px; padding: 16px 12px; text-align: center;
+  background: var(--lp-ex-bg); border-radius: 12px;
+}
+.review-question-text { font-size: 15px; font-weight: 600; color: var(--lp-text); }
+.review-question-sub { font-size: 12px; color: var(--lp-panel-sub); margin-top: 6px; line-height: 1.5; }
+.review-card-actions { margin-top: 12px; }
+.mem-reveal-btn {
+  display: block; width: 100%; padding: 12px; border-radius: 12px; border: none;
+  background: var(--accent); color: #FFF; font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.review-notes { margin-top: 10px; padding: 8px 10px; border-left: 3px solid var(--accent); }
+.review-note-line { font-size: 12px; line-height: 1.6; color: var(--lp-panel-sub); }
+.mem-undo-bar {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px;
+  background: rgba(26,26,46,0.92); color: #FFF; font-size: 12px;
+}
+.mem-undo-bar span { flex: 1; }
+.mem-undo-bar button { background: var(--accent); border: none; border-radius: 6px; padding: 4px 10px; color: #FFF; font-size: 12px; cursor: pointer; }
+
+.mem-suspended-list { display: flex; flex-wrap: wrap; gap: 6px; }

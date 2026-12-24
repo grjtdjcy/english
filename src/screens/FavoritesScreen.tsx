@@ -12,11 +12,9 @@ interface Props {
   onSelectFolder: (id: string | null) => void;
   /** 播放某个文件夹的单词；folderId 用于给播放会话一个唯一 id（null = 未分类） */
   onPlayFavorites: (words: FavoriteWord[], startIndex?: number, folderId?: string | null) => void;
-  /** 进入当前文件夹的 Anki 式记忆复习 */
-  onStartReview: (folderId: string | null) => void;
 }
 
-export default function FavoritesScreen({ selectedFolderId, onSelectFolder, onPlayFavorites, onStartReview }: Props) {
+export default function FavoritesScreen({ selectedFolderId, onSelectFolder, onPlayFavorites }: Props) {
   const { favorites, folders, refresh } = useAppState();
   const [showFolderModal, setShowFolderModal] = useState(false);
   const [showMoveModal, setShowMoveModal] = useState(false);
@@ -111,12 +109,6 @@ export default function FavoritesScreen({ selectedFolderId, onSelectFolder, onPl
         <h1 className="title-light">我的收藏</h1>
         <div className="tool-row">
           <button className="tool-btn" onClick={() => setShowFolderModal(true)}>+ 新建文件夹</button>
-          <button
-            className="tool-btn review-entry-btn"
-            onClick={() => onStartReview(selectedFolderId)}
-            disabled={filtered.length === 0}
-            title="按 Anki 方式记忆复习当前文件夹的收藏单词"
-          >记忆复习</button>
           {!isManaging ? (
             <button className="tool-btn" onClick={() => { setSelectedIds(new Set()); setIsManaging(true); }}>批量管理</button>
           ) : (

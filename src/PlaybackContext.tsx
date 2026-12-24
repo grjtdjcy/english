@@ -123,31 +123,33 @@ function audioTimeout(text: string, lang: Lang, rate: number): number {
   return Math.max(8000, Math.ceil(((text.length * perChar) / effectiveRate) * 2 + 5000));
 }
 
+export const EDGE_TTS_BASE = 'https://www.jcongyuanjp.study/api/tts';
+
 /**
- * 在线语音地址（按优先级排列，逐条尝试）：
- *   英文：有道词典美音 → 百度翻译英文
- *   中文：百度翻译 → 有道中文
- *   日文：有道日语 → 百度翻译日语
- * 全部失败后由 speak() 回退到系统语音。
+ * 在线语音地址（按优先级排列，逐条尝试，全部失败回退系统语音）。
+ * - 日语：微软 Edge 自然音色（沿用旧日语项目 jp-walkman 的云端 Edge TTS 代理，清晰自然）→ 有道日语 → Google 日语；
+ *   不再使用百度日语（发音不清晰）。
+ * - 中文：微软 Edge 中文 → 百度翻译 → 有道中文；
+ * - 英文：有道词典美音（词典发音标准）→ 微软 Edge 英语 → 百度英文。
+ * 浏览器 <audio> 加载跨域音频不受 CORS 限制（与有道/百度一致）。
  */
-function onlineAudioUrls(text: string, lang: Lang): string[] {
+export function onlineAudioUrls(text: string, lang: Lang, rate = 1): string[] {
   const q = encodeURIComponent(text);
-  if (lang === 'en') {
-    return [
-      `https://dict.youdao.com/dictvoice?audio=${q}&type=2`,
-      `https://fanyi.baidu.com/gettts?lan=en&text=${q}&spd=5&source=web`,
-    ];
+  const rateStr = String(Math.round((rate || 1) * 100) / 100);
+  const edgeVoice = lang === 'en' ? 'en-US-AriaNeural' : lang === 'zh' ? 'zh-CN-XiaoxiaoNeural' : 'ja-JP-NanamiNeural';
+  const edge = `${EDGE_TTS_BASE}?text=${q}&voice=${edgeVoice}&rate=${rateStr}`;
+  const google = lang === 'en'
+    ? `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&q=${q}&tl=en`
+    : lang === 'zh'
+      ? `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&q=${q}&tl=zh-CN`
+      : `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&q=${q}&tl=ja`;
+  if (lang === 'ja') {
+    return [edge, `https://dict.youdao.com/dictvoice?audio=${q}&le=jap&type=2`, google];
   }
   if (lang === 'zh') {
-    return [
-      `https://fanyi.baidu.com/gettts?lan=zh&text=${q}&spd=5&source=web`,
-      `https://dict.youdao.com/dictvoice?audio=${q}&type=2&le=zh`,
-    ];
+    return [edge, `https://fanyi.baidu.com/gettts?lan=zh&text=${q}&spd=5&source=web`, `https://dict.youdao.com/dictvoice?audio=${q}&type=2&le=zh`];
   }
-  return [
-    `https://fanyi.baidu.com/gettts?lan=jp&text=${q}&spd=5&source=web`,
-    `https://dict.youdao.com/dictvoice?audio=${q}&type=2&le=jap`,
-  ];
+  return [`https://dict.youdao.com/dictvoice?audio=${q}&type=2`, edge, `https://fanyi.baidu.com/gettts?lan=en&text=${q}&spd=5&source=web`];
 }
 
 interface PbState {
@@ -173,6 +175,8 @@ interface PbState {
   startPlayback: (words: Word[], unitName: string, startIndex?: number, bookId?: string, unitId?: string, level?: string) => void;
   /** 按 TTS 顺序完整朗读单个单词一次（供收藏记忆复习使用，不改变播放会话） */
   speakWordOnce: (word: Word) => Promise<void>;
+  /** 只朗读题干（英文单词 + 日语单词），用于复习页揭示答案前，不读释义不泄题 */
+  speakPromptOnce: (word: Word) => Promise<void>;
   /** 仅中止当前语音（不影响播放会话） */
   stopSpeech: () => void;
   selectWord: (idx: number) => void;
@@ -300,8 +304,8 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // ── 在线语音（多条线路逐条尝试）──
-  const speakOnline = useCallback(async (text: string, lang: Lang, rate: number): Promise<void> => {
-    const urls = onlineAudioUrls(text, lang);
+  const speakOnline = useCallback(async (text: string, lang: Lang, rate: number, overrideUrl?: string): Promise<void> => {
+    const urls = overrideUrl ? [overrideUrl] : onlineAudioUrls(text, lang, rate);
     let lastErr: unknown = null;
     for (const url of urls) {
       try {
@@ -329,7 +333,10 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
             a.pause();
             a.src = url;
             try { a.load(); } catch { /* ignore */ }
-            a.playbackRate = Math.max(0.5, Math.min(2, rate || 1));
+            // Edge 代理已按服务端 rate 合成，客户端不再叠加变速（避免变成 1.5×1.5=2.25×）；
+            // 其余线路（有道/百度/Google）服务端不支持 rate，用 playbackRate 变速
+            const serverRated = url.includes(EDGE_TTS_BASE);
+            a.playbackRate = serverRated ? 1 : Math.max(0.5, Math.min(2, rate || 1));
             try {
               (a as unknown as { preservesPitch: boolean }).preservesPitch = true;
               (a as unknown as { webkitPreservesPitch: boolean }).webkitPreservesPitch = true;
@@ -395,7 +402,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // 按设置选择主引擎，失败时自动回退到另一条路径
-  const speak = useCallback(async (text: string, lang: Lang, rate: number): Promise<void> => {
+  const speak = useCallback(async (text: string, lang: Lang, rate: number, overrideUrl?: string): Promise<void> => {
     const clean = (text || '').trim();
     if (!clean) return;
     const localFirst = ttsEngineRef.current === 'local';
@@ -407,10 +414,10 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         if (isAbortError(e)) throw e;
         console.warn('[TTS] 系统语音失败，回退在线语音:', e);
       }
-      await speakOnline(clean, lang, rate);
+      await speakOnline(clean, lang, rate, overrideUrl);
     } else {
       try {
-        await speakOnline(clean, lang, rate);
+        await speakOnline(clean, lang, rate, overrideUrl);
         return;
       } catch (e) {
         if (isAbortError(e)) throw e;
@@ -421,12 +428,12 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   }, [speakLocal, speakOnline]);
 
   // 单段朗读（带重试）
-  const speakSegment = useCallback(async (text: string, lang: Lang, rate: number, gen: number): Promise<void> => {
+  const speakSegment = useCallback(async (text: string, lang: Lang, rate: number, gen: number, overrideUrl?: string): Promise<void> => {
     if (!text || !text.trim()) return;
     const deadline = Date.now() + 15000;
     for (let attempt = 0; ; attempt++) {
       try {
-        await speak(text, lang, rate);
+        await speak(text, lang, rate, overrideUrl);
         return;
       } catch (e) {
         if (cancelRef.current || genRef.current !== gen || isAbortError(e)) return;
@@ -447,6 +454,17 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       setTimeout(() => resolve(!cancelRef.current && genRef.current === gen && playingRef.current), ms);
     });
   }, []);
+
+  // Edge 日语读假名时，句首的平假名「は/へ」会被当成助词读成 wa/e（はれる→ワれる）。
+  // 修法（同旧日语项目）：句首假名 は/へ 改成片假名 ハ/ヘ，其余假名保留，读音最准。
+  function edgeJaKanaUrl(word: Word, jaSpeak: string): string | undefined {
+    let k = (word.jaKana || '').replace(/^[〜～]+/, '').trim();
+    if (!k) return undefined;
+    k = k.replace(/^は/, 'ハ').replace(/^へ/, 'ヘ');
+    const q = encodeURIComponent(k);
+    const rateStr = String(Math.round((jaRateRef.current || 1) * 100) / 100);
+    return `${EDGE_TTS_BASE}?text=${q}&voice=ja-JP-NanamiNeural&rate=${rateStr}`;
+  }
 
   // 朗读一个单词：英文 ×enRepeat → 日语 ×jaRepeat（仅带日语标注的词）→ 中文释义 ×cnRepeat
   // → 例句英文 ×exampleEnRepeat → 例句中文 ×exampleCnRepeat，再按 cycles（默认整体循环次数）重复
@@ -470,7 +488,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         for (let cr = 0; cr < jaRepeatRef.current; cr++) {
           if (cancelRef.current || genRef.current !== gen || !playingRef.current) return;
           setSpeakingType('ja');
-          await speakSegment(jaSpeak, 'ja', jaRateRef.current, gen);
+          await speakSegment(jaSpeak, 'ja', jaRateRef.current, gen, edgeJaKanaUrl(word, jaSpeak));
           if (cancelRef.current || genRef.current !== gen || !playingRef.current) return;
           if (cr < jaRepeatRef.current - 1 && !(await wait(320, gen))) return;
         }
@@ -540,6 +558,45 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       }
     }
   }, [speakWord, stopCurrentVoice, unlockAudio]);
+
+  // 只朗读题干：英文单词 → 日语单词（有日语标注时）。不读中文释义/例句，复习页先回忆用
+  const speakPromptOnce = useCallback(async (word: Word): Promise<void> => {
+    genRef.current++;
+    cancelRef.current = true;
+    stopCurrentVoice();
+    cancelRef.current = false;
+    unlockAudio();
+    if (ttsEngineRef.current === 'local') {
+      try { window.speechSynthesis?.resume(); } catch { /* ignore */ }
+    }
+    const gen = genRef.current;
+    playingRef.current = true;
+    setSpeakingType('idle');
+    try {
+      for (let cr = 0; cr < enRepeatRef.current; cr++) {
+        if (cancelRef.current || genRef.current !== gen || !playingRef.current) break;
+        setSpeakingType('en');
+        await speakSegment(word.word, 'en', enRateRef.current, gen);
+        if (cr < enRepeatRef.current - 1 && !(await wait(300, gen))) break;
+      }
+      if (word.ja && jaRepeatRef.current > 0) {
+        if (await wait(260, gen)) {
+          const jaSpeak = ((word.jaKana || word.ja).replace(/^[〜～~]+/, '').trim()) || word.ja.trim();
+          for (let cr = 0; cr < jaRepeatRef.current; cr++) {
+            if (cancelRef.current || genRef.current !== gen || !playingRef.current) break;
+            setSpeakingType('ja');
+            await speakSegment(jaSpeak, 'ja', jaRateRef.current, gen, edgeJaKanaUrl(word, jaSpeak));
+            if (cr < jaRepeatRef.current - 1 && !(await wait(300, gen))) break;
+          }
+        }
+      }
+    } finally {
+      if (genRef.current === gen) {
+        playingRef.current = false;
+        setSpeakingType('idle');
+      }
+    }
+  }, [speakSegment, stopCurrentVoice, unlockAudio, wait]);
 
   // 仅中止当前语音，不清理播放会话（复习页离开/切词时用）
   const stopSpeech = useCallback(() => {
@@ -764,7 +821,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       currentWord, currentIndex, totalWords, unitName, bookId, unitId,
       isPlaying, hasSession, speakingType, enRepeatCount, cnRepeatCount, jaRepeatCount, enRate, cnRate, jaRate, ttsEngine,
       exampleEnRepeat, exampleCnRepeat, cycleCount,
-      startPlayback, speakWordOnce, stopSpeech, selectWord, togglePlayPause, stopPlayback,
+      startPlayback, speakWordOnce, speakPromptOnce, stopSpeech, selectWord, togglePlayPause, stopPlayback,
       setEnRepeatCount, setCnRepeatCount, setJaRepeatCount, setEnRate, setCnRate, setJaRate, setTtsEngine,
       setExampleEnRepeat, setExampleCnRepeat, setCycleCount,
       savedSession, resumeSession, dismissSavedSession,
