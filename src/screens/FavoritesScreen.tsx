@@ -12,9 +12,11 @@ interface Props {
   onSelectFolder: (id: string | null) => void;
   /** 播放某个文件夹的单词；folderId 用于给播放会话一个唯一 id（null = 未分类） */
   onPlayFavorites: (words: FavoriteWord[], startIndex?: number, folderId?: string | null) => void;
+  /** 进入当前文件夹的 Anki 式记忆复习 */
+  onStartReview: (folderId: string | null) => void;
 }
 
-export default function FavoritesScreen({ selectedFolderId, onSelectFolder, onPlayFavorites }: Props) {
+export default function FavoritesScreen({ selectedFolderId, onSelectFolder, onPlayFavorites, onStartReview }: Props) {
   const { favorites, folders, refresh } = useAppState();
   const [showFolderModal, setShowFolderModal] = useState(false);
   const [showMoveModal, setShowMoveModal] = useState(false);
@@ -109,6 +111,12 @@ export default function FavoritesScreen({ selectedFolderId, onSelectFolder, onPl
         <h1 className="title-light">我的收藏</h1>
         <div className="tool-row">
           <button className="tool-btn" onClick={() => setShowFolderModal(true)}>+ 新建文件夹</button>
+          <button
+            className="tool-btn review-entry-btn"
+            onClick={() => onStartReview(selectedFolderId)}
+            disabled={filtered.length === 0}
+            title="按 Anki 方式记忆复习当前文件夹的收藏单词"
+          >记忆复习</button>
           {!isManaging ? (
             <button className="tool-btn" onClick={() => { setSelectedIds(new Set()); setIsManaging(true); }}>批量管理</button>
           ) : (
@@ -199,7 +207,19 @@ export default function FavoritesScreen({ selectedFolderId, onSelectFolder, onPl
                 <div className="fav-word-info">
                   <div className="fav-word">{fav.word}{fav.phonetic && <span className="fav-phonetic-hint">/{fav.phonetic}/</span>}</div>
                   <div className="fav-meaning">{fav.meaning}{fav.pos ? ` 【${fav.pos}】` : ''}</div>
-                  <div className="fav-source">{fav.bookName} · {fav.unitName}</div>
+                  {fav.ja && (
+                    <div className="fav-ja">日 {fav.ja}{fav.jaKana ? `（${fav.jaKana}）` : ''}</div>
+                  )}
+                  <div className="fav-source">
+                    {fav.bookName} · {fav.unitName}
+                    {fav.srs ? (
+                      fav.srs.interval > 0
+                        ? (fav.srs.due <= Date.now()
+                          ? ' · 已到复习时间'
+                          : ` · 下次 ${Math.ceil((fav.srs.due - Date.now()) / 86400000)} 天后`)
+                        : ' · 待复习'
+                    ) : ''}
+                  </div>
                 </div>
                 {!isManaging && (
                   <div className="fav-actions">

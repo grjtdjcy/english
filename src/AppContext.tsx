@@ -21,7 +21,7 @@ interface AppState {
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
-  enRepeatCount: 1, cnRepeatCount: 1, enRate: 1.0, cnRate: 1.0,
+  enRepeatCount: 1, cnRepeatCount: 1, jaRepeatCount: 1, enRate: 1.0, cnRate: 1.0, jaRate: 1.0,
   ttsEngine: 'online', showExamples: false, exampleEnRepeat: 1, exampleCnRepeat: 1,
   cycleCount: 1, dayMode: false, swipeNav: false, showPhonetic: true,
 };
@@ -95,7 +95,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     const shouldCount = () =>
       playbackState.isPlaying ||
-      (uiState.page === 'listening' && document.visibilityState === 'visible' && document.hasFocus());
+      ((uiState.page === 'listening' || uiState.page === 'review') && document.visibilityState === 'visible' && document.hasFocus());
 
     let last = Date.now();
     let counting = shouldCount();

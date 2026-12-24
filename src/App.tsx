@@ -7,12 +7,14 @@ import BookListScreen from './screens/BookListScreen';
 import UnitListScreen from './screens/UnitListScreen';
 import ListeningScreen from './screens/ListeningScreen';
 import FavoritesScreen from './screens/FavoritesScreen';
+import ReviewScreen from './screens/ReviewScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import type { Book, Unit, Word, FavoriteWord } from './models';
 
 type Page =
   | { id: 'books' }
   | { id: 'favorites' }
+  | { id: 'review'; folderId: string | null }
   | { id: 'settings' }
   | { id: 'unitList'; book: Book }
   | { id: 'listening'; book: Book; unit: Unit; isFavMode?: boolean; favWords?: Word[]; favStartIndex?: number };
@@ -23,7 +25,7 @@ function AppInner() {
   // 收藏页选中的文件夹提升到此处保存：去听词再返回时仍停留在原文件夹
   const [favFolderId, setFavFolderId] = useState<string | null>(null);
   const pb = usePlayback();
-  const showMini = pb.hasSession && pb.currentWord !== null && page.id !== 'listening';
+  const showMini = pb.hasSession && pb.currentWord !== null && page.id !== 'listening' && page.id !== 'review';
 
   // ═══ 一键云同步（Anki 式按钮） ═══
   const [syncState, setSyncState] = useState<'idle' | 'syncing' | 'ok' | 'error'>('idle');
@@ -72,8 +74,10 @@ function AppInner() {
 
   useEffect(() => { pb.setEnRepeatCount(settings.enRepeatCount); }, [settings.enRepeatCount, pb]);
   useEffect(() => { pb.setCnRepeatCount(settings.cnRepeatCount); }, [settings.cnRepeatCount, pb]);
+  useEffect(() => { pb.setJaRepeatCount(settings.jaRepeatCount); }, [settings.jaRepeatCount, pb]);
   useEffect(() => { pb.setEnRate(settings.enRate); }, [settings.enRate, pb]);
   useEffect(() => { pb.setCnRate(settings.cnRate); }, [settings.cnRate, pb]);
+  useEffect(() => { pb.setJaRate(settings.jaRate); }, [settings.jaRate, pb]);
   useEffect(() => { pb.setTtsEngine(settings.ttsEngine); }, [settings.ttsEngine, pb]);
   useEffect(() => { pb.setExampleEnRepeat(settings.exampleEnRepeat); }, [settings.exampleEnRepeat, pb]);
   useEffect(() => { pb.setExampleCnRepeat(settings.exampleCnRepeat); }, [settings.exampleCnRepeat, pb]);
@@ -137,6 +141,14 @@ function AppInner() {
                 favStartIndex: startIndex,
               });
             }}
+            onStartReview={(folderId) => setPage({ id: 'review', folderId })}
+          />
+        );
+      case 'review':
+        return (
+          <ReviewScreen
+            folderId={page.folderId}
+            onBack={() => setPage({ id: 'favorites' })}
           />
         );
       case 'settings':
@@ -172,10 +184,10 @@ function AppInner() {
   };
 
   const activeTab = page.id === 'settings' ? 'settings'
-    : page.id === 'favorites' || (page.id === 'listening' && page.isFavMode) ? 'favorites'
+    : page.id === 'favorites' || page.id === 'review' || (page.id === 'listening' && page.isFavMode) ? 'favorites'
     : 'books';
 
-  const showTabBar = page.id !== 'listening';
+  const showTabBar = page.id !== 'listening' && page.id !== 'review';
 
   const rootClass = [
     showMini ? 'app-has-mini' : '',

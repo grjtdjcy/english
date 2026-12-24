@@ -308,9 +308,18 @@ export default function ListeningScreen({ book, unit, wordList, isFavoriteMode, 
     refresh();
     try { navigator.vibrate(15); } catch { /* ignore */ }
   }, [settings, refresh]);
+  const JA_REPEAT_CYCLE = [0, 1, 2, 3];
+  const cycleJaRepeat = useCallback(async () => {
+    const idx = JA_REPEAT_CYCLE.indexOf(settings.jaRepeatCount);
+    const next = JA_REPEAT_CYCLE[(idx + 1) % JA_REPEAT_CYCLE.length];
+    await storage.saveSettings({ ...settings, jaRepeatCount: next });
+    refresh();
+    try { navigator.vibrate(15); } catch { /* ignore */ }
+  }, [settings, refresh]);
 
   const EN_RATES = [0.5, 0.75, 1.0, 1.25, 1.5];
   const CN_RATES = [0.75, 1.0, 1.25, 1.5, 2.0];
+  const JA_RATES = [0.75, 1.0, 1.25, 1.5, 2.0];
   const cycleEnRate = useCallback(async () => {
     const idx = EN_RATES.indexOf(settings.enRate);
     const next = EN_RATES[(idx + 1) % EN_RATES.length];
@@ -322,6 +331,13 @@ export default function ListeningScreen({ book, unit, wordList, isFavoriteMode, 
     const idx = CN_RATES.indexOf(settings.cnRate);
     const next = CN_RATES[(idx + 1) % CN_RATES.length];
     await storage.saveSettings({ ...settings, cnRate: next });
+    refresh();
+    try { navigator.vibrate(10); } catch { /* ignore */ }
+  }, [settings, refresh]);
+  const cycleJaRate = useCallback(async () => {
+    const idx = JA_RATES.indexOf(settings.jaRate);
+    const next = JA_RATES[(idx + 1) % JA_RATES.length];
+    await storage.saveSettings({ ...settings, jaRate: next });
     refresh();
     try { navigator.vibrate(10); } catch { /* ignore */ }
   }, [settings, refresh]);
@@ -380,11 +396,17 @@ export default function ListeningScreen({ book, unit, wordList, isFavoriteMode, 
         onTouchEnd={settings.swipeNav ? onSwipeEnd : undefined}
       >
         <div className="chip-row">
-          <button className="chip jp-repeat" onClick={cycleEnRepeat} title="点击切换英文朗读次数">英×{settings.enRepeatCount}</button>
+          <button className="chip jp-repeat" onClick={cycleEnRepeat} title="点击切换英文单词朗读次数">英×{settings.enRepeatCount}</button>
+          {cur.ja && (
+            <button className="chip ja-repeat" onClick={cycleJaRepeat} title="点击切换日语单词朗读次数">日×{settings.jaRepeatCount}</button>
+          )}
           <button className="chip cn-repeat" onClick={cycleCnRepeat} title="点击切换中文释义朗读次数">中×{settings.cnRepeatCount}</button>
           <button className="chip jp-rate" onClick={cycleEnRate} title="英文语速">EN{settings.enRate}×</button>
           <button className="chip cn-rate" onClick={cycleCnRate} title="中文语速">CN{settings.cnRate}×</button>
-          <button className={`chip furigana ${showPhonetic ? 'on' : 'off'}`} onClick={() => setShowPhonetic(v => !v)} title="隐藏/显示音标">音标</button>
+          {cur.ja && (
+            <button className="chip ja-rate" onClick={cycleJaRate} title="日语语速">JA{settings.jaRate}×</button>
+          )}
+          <button className={`chip furigana ${showPhonetic ? 'on' : 'off'}`} onClick={() => setShowPhonetic(v => !v)} title="隐藏/显示音标与假名">音标</button>
           <span className="chip progress">{ci + 1}/{words.length}</span>
         </div>
         <div className="now-card">
@@ -414,6 +436,13 @@ export default function ListeningScreen({ book, unit, wordList, isFavoriteMode, 
             )}
             <span className="now-kanji-inline">{cur.word}</span>
           </div>
+          {cur.ja && (
+            <div className="now-ja-row">
+              <span className="now-ja-tag">日</span>
+              <span className="now-ja-word">{cur.ja}</span>
+              {cur.jaKana && <span className="now-ja-kana">{cur.jaKana}</span>}
+            </div>
+          )}
           <div className="now-meaning-row">
             <span className="now-meaning">{cur.meaning}</span>
             {cur.pos && <span className="now-pos">【{cur.pos}】</span>}
@@ -493,6 +522,7 @@ export default function ListeningScreen({ book, unit, wordList, isFavoriteMode, 
                 <div className="word-row-inner">
                   <span className={`word-text ${isCurrent ? 'text-hl' : ''}`}>{word.word}</span>
                   {word.phonetic && <span className="word-phonetic-hint">/{word.phonetic}/</span>}
+                  {word.ja && <span className="word-ja-hint">{word.ja}</span>}
                   {isCurrent && <span className="now-tag">当前</span>}
                   {fav && <span className="fav-star">★</span>}
                 </div>

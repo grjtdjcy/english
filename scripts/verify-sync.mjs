@@ -31,7 +31,7 @@ async function run(name, setupRoute) {
 {
   const store = {};
   const mock = async (page) => {
-    await page.route('https://bruoxdrulyrnamoxtuxw.supabase.co/rest/v1/en_sync_state**', async route => {
+    await page.route('https://kzomycrockniypoivgwx.supabase.co/rest/v1/en_sync_state**', async route => {
       const req = route.request();
       const url = new URL(req.url());
       if (req.method() === 'GET') {

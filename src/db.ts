@@ -1,4 +1,4 @@
-import type { FavoriteWord, FavoriteFolder, AppSettings, Word, WordNote } from './models';
+import type { FavoriteWord, FavoriteFolder, AppSettings, Word, WordNote, ReviewSchedule } from './models';
 
 export interface PlaybackSession {
   id: string; // 固定 'current'
@@ -286,6 +286,15 @@ export async function moveFavoriteToFolder(wordId: string, folderId: string | nu
   await persist();
 }
 
+/** 保存收藏单词的记忆复习调度（同时刷新 updatedAt 供多端合并取新） */
+export async function updateFavoriteReview(wordId: string, srs: ReviewSchedule): Promise<void> {
+  const f = state.favorites.find(x => x.id === wordId);
+  if (!f) return;
+  f.srs = srs;
+  f.updatedAt = Date.now();
+  await persist();
+}
+
 // ═══ 单词注释 ═══
 
 export async function getNote(word: string, bookId: string, unitId: string): Promise<WordNote | null> {
@@ -358,8 +367,10 @@ export async function deleteFolder(folderId: string): Promise<void> {
 const DEFAULT_SETTINGS: AppSettings = {
   enRepeatCount: 1,
   cnRepeatCount: 1,
+  jaRepeatCount: 1,
   enRate: 1.0,
   cnRate: 1.0,
+  jaRate: 1.0,
   ttsEngine: 'online',
   showExamples: false,
   exampleEnRepeat: 1,

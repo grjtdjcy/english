@@ -16,6 +16,10 @@ export interface Word {
   examples?: ExampleSentence[];
   /** 词书自带的助记/搭配/派生/真题等，展示在「注释」弹窗中 */
   notes?: string[];
+  /** 日语对应词（仅考研红宝书、托业词汇等有日语标注的词书） */
+  ja?: string;
+  /** 日语假名读音（平假名/片假名） */
+  jaKana?: string;
 }
 
 export interface Unit {
@@ -42,8 +46,26 @@ export interface FavoriteWord extends Word {
   unitName: string;
   folderId: string | null;
   favoritedAt: number;
-  /** 最近修改时间（移动分组等），用于多端合并 */
+  /** 最近修改时间（移动分组、复习评分等），用于多端合并 */
   updatedAt?: number;
+  /** Anki 式记忆复习进度（认识/重复调度） */
+  srs?: ReviewSchedule;
+}
+
+/** 收藏单词的记忆复习状态 */
+export interface ReviewSchedule {
+  /** 已评「认识」的次数 */
+  reps: number;
+  /** 评「不认识/重复」的次数 */
+  lapses: number;
+  /** 下次复习间隔（天） */
+  interval: number;
+  /** 难度系数（Anki ease，初始 2.5） */
+  ease: number;
+  /** 下次到期时间（毫秒时间戳） */
+  due: number;
+  /** 最近一次复习时间 */
+  lastReviewedAt?: number;
 }
 
 // 单词注释（用户自己写的笔记）
@@ -75,8 +97,12 @@ export interface AppSettings {
   enRepeatCount: number;
   /** 中文释义朗读次数，0=不读 */
   cnRepeatCount: number;
+  /** 日语单词朗读次数，0=不读（仅对带日语标注的词生效） */
+  jaRepeatCount: number;
   enRate: number;
   cnRate: number;
+  /** 日语朗读语速 */
+  jaRate: number;
   ttsEngine: TtsEngine;
   /** 例句显示开关，控制播放器展开状态 */
   showExamples: boolean;

@@ -14,7 +14,7 @@ const SESSION_KEY = 'en-walkman-session';
 // 1x1 静音 WAV，用于在用户手势内解锁共享的 Audio 元素（iOS/部分 WebView 要求）
 const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA=';
 
-type Lang = 'en' | 'zh';
+type Lang = 'en' | 'zh' | 'ja';
 
 /** 同步写入 localStorage：页面隐藏时专用，保证必完成 */
 function dualSaveSync(words: Word[], idx: number, unitName: string, bookId: string, unitId: string, level: string) {
@@ -91,11 +91,15 @@ function pickVoice(lang: Lang): SpeechSynthesisVoice | undefined {
   const voices = getVoicesCached();
   const match = lang === 'en'
     ? voices.filter(v => /^en([-_]|$)/i.test(v.lang))
-    : voices.filter(v => /^zh([-_]|$)/i.test(v.lang));
+    : lang === 'zh'
+      ? voices.filter(v => /^zh([-_]|$)/i.test(v.lang))
+      : voices.filter(v => /^ja([-_]|$)/i.test(v.lang));
   if (match.length === 0) return undefined;
   const preferredLang = lang === 'en'
     ? [/^en[-_]US/i, /^en[-_]GB/i]
-    : [/^zh[-_]CN/i, /^zh[-_]Hans/i];
+    : lang === 'zh'
+      ? [/^zh[-_]CN/i, /^zh[-_]Hans/i]
+      : [/^ja[-_]JP/i];
   for (const re of preferredLang) {
     const local = match.find(v => re.test(v.lang) && v.localService);
     if (local) return local;
@@ -107,24 +111,43 @@ function pickVoice(lang: Lang): SpeechSynthesisVoice | undefined {
 
 /** 本地语音兜底超时：正常情况下 onend 会先触发，这里只防悬挂 */
 function speechTimeout(text: string, lang: Lang, rate: number): number {
-  const perChar = lang === 'zh' ? 300 : 100;
+  const perChar = lang === 'en' ? 100 : 300;
   const effectiveRate = Math.max(0.4, rate || 1);
   return Math.max(5000, Math.ceil(((text.length * perChar) / effectiveRate) * 2 + 3000));
 }
 
 /** 在线音频兜底超时：正常由 audio.onended 结束，只防网络卡死 */
 function audioTimeout(text: string, lang: Lang, rate: number): number {
-  const perChar = lang === 'zh' ? 260 : 95;
+  const perChar = lang === 'en' ? 95 : 260;
   const effectiveRate = Math.max(0.5, rate || 1);
   return Math.max(8000, Math.ceil(((text.length * perChar) / effectiveRate) * 2 + 5000));
 }
 
-/** 在线语音地址：英文用有道词典发音（美音），中文用百度翻译 TTS */
-function onlineAudioUrl(text: string, lang: Lang): string {
+/**
+ * 在线语音地址（按优先级排列，逐条尝试）：
+ *   英文：有道词典美音 → 百度翻译英文
+ *   中文：百度翻译 → 有道中文
+ *   日文：有道日语 → 百度翻译日语
+ * 全部失败后由 speak() 回退到系统语音。
+ */
+function onlineAudioUrls(text: string, lang: Lang): string[] {
+  const q = encodeURIComponent(text);
   if (lang === 'en') {
-    return `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(text)}&type=2`;
+    return [
+      `https://dict.youdao.com/dictvoice?audio=${q}&type=2`,
+      `https://fanyi.baidu.com/gettts?lan=en&text=${q}&spd=5&source=web`,
+    ];
   }
-  return `https://fanyi.baidu.com/gettts?lan=zh&text=${encodeURIComponent(text)}&spd=5&source=web`;
+  if (lang === 'zh') {
+    return [
+      `https://fanyi.baidu.com/gettts?lan=zh&text=${q}&spd=5&source=web`,
+      `https://dict.youdao.com/dictvoice?audio=${q}&type=2&le=zh`,
+    ];
+  }
+  return [
+    `https://fanyi.baidu.com/gettts?lan=jp&text=${q}&spd=5&source=web`,
+    `https://dict.youdao.com/dictvoice?audio=${q}&type=2&le=jap`,
+  ];
 }
 
 interface PbState {
@@ -139,20 +162,28 @@ interface PbState {
   speakingType: Lang | 'idle';
   enRepeatCount: number;
   cnRepeatCount: number;
+  jaRepeatCount: number;
   enRate: number;
   cnRate: number;
+  jaRate: number;
   ttsEngine: TtsEngine;
   exampleEnRepeat: number;
   exampleCnRepeat: number;
   cycleCount: number;
   startPlayback: (words: Word[], unitName: string, startIndex?: number, bookId?: string, unitId?: string, level?: string) => void;
+  /** 按 TTS 顺序完整朗读单个单词一次（供收藏记忆复习使用，不改变播放会话） */
+  speakWordOnce: (word: Word) => Promise<void>;
+  /** 仅中止当前语音（不影响播放会话） */
+  stopSpeech: () => void;
   selectWord: (idx: number) => void;
   togglePlayPause: () => void;
   stopPlayback: () => void;
   setEnRepeatCount: (n: number) => void;
   setCnRepeatCount: (n: number) => void;
+  setJaRepeatCount: (n: number) => void;
   setEnRate: (r: number) => void;
   setCnRate: (r: number) => void;
+  setJaRate: (r: number) => void;
   setTtsEngine: (e: TtsEngine) => void;
   setExampleEnRepeat: (n: number) => void;
   setExampleCnRepeat: (n: number) => void;
@@ -178,8 +209,10 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const [speakingType, setSpeakingType] = useState<Lang | 'idle'>('idle');
   const [enRepeatCount, setEnRepeatCount] = useState(1);
   const [cnRepeatCount, setCnRepeatCount] = useState(1);
+  const [jaRepeatCount, setJaRepeatCount] = useState(1);
   const [enRate, setEnRate] = useState(1.0);
   const [cnRate, setCnRate] = useState(1.0);
+  const [jaRate, setJaRate] = useState(1.0);
   const [ttsEngine, setTtsEngine] = useState<TtsEngine>('online');
   const [exampleEnRepeat, setExampleEnRepeat] = useState(1);
   const [exampleCnRepeat, setExampleCnRepeat] = useState(1);
@@ -190,8 +223,10 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const idxRef = useRef(0);
   const enRepeatRef = useRef(1);
   const cnRepeatRef = useRef(1);
+  const jaRepeatRef = useRef(1);
   const enRateRef = useRef(1.0);
   const cnRateRef = useRef(1.0);
+  const jaRateRef = useRef(1.0);
   const ttsEngineRef = useRef<TtsEngine>('online');
   const exampleEnRepeatRef = useRef(1);
   const exampleCnRepeatRef = useRef(1);
@@ -236,6 +271,24 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     } catch { /* ignore */ }
   }, [ensureAudio]);
 
+  // 首次任意触摸/点击/按键时解锁音频（必须在用户手势内同步调用，兼容 iOS/Android 自动播放限制）
+  useEffect(() => {
+    const onGesture = () => {
+      unlockAudio();
+      if (ttsEngineRef.current === 'local' && typeof window !== 'undefined' && window.speechSynthesis) {
+        try { window.speechSynthesis.resume(); } catch { /* ignore */ }
+      }
+    };
+    window.addEventListener('pointerdown', onGesture, { passive: true });
+    window.addEventListener('touchstart', onGesture, { passive: true });
+    window.addEventListener('keydown', onGesture);
+    return () => {
+      window.removeEventListener('pointerdown', onGesture);
+      window.removeEventListener('touchstart', onGesture);
+      window.removeEventListener('keydown', onGesture);
+    };
+  }, [unlockAudio]);
+
   const stopCurrentVoice = useCallback(() => {
     const abort = pendingAbortRef.current;
     pendingAbortRef.current = null;
@@ -246,44 +299,55 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // ── 在线语音 ──
-  const speakOnline = useCallback((text: string, lang: Lang, rate: number): Promise<void> => {
-    return new Promise((resolve, reject) => {
-      const a = ensureAudio();
-      const url = onlineAudioUrl(text, lang);
-      let settled = false;
-      const finish = (err?: unknown) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        a.onended = null;
-        a.onerror = null;
-        if (pendingAbortRef.current === abortFn) pendingAbortRef.current = null;
-        if (err) reject(err); else resolve();
-      };
-      const abortFn = () => {
-        try { a.pause(); } catch { /* ignore */ }
-        finish(new DOMException('cancelled', 'AbortError'));
-      };
-      pendingAbortRef.current = abortFn;
-      const timer = setTimeout(() => finish(new Error('online audio timeout')), audioTimeout(text, lang, rate));
-      a.onended = () => finish();
-      a.onerror = () => finish(new Error('online audio error'));
+  // ── 在线语音（多条线路逐条尝试）──
+  const speakOnline = useCallback(async (text: string, lang: Lang, rate: number): Promise<void> => {
+    const urls = onlineAudioUrls(text, lang);
+    let lastErr: unknown = null;
+    for (const url of urls) {
       try {
-        a.pause();
-        a.src = url;
-        try { a.load(); } catch { /* ignore */ }
-        a.playbackRate = Math.max(0.5, Math.min(2, rate || 1));
-        try {
-          (a as unknown as { preservesPitch: boolean }).preservesPitch = true;
-          (a as unknown as { webkitPreservesPitch: boolean }).webkitPreservesPitch = true;
-        } catch { /* ignore */ }
-        const p = a.play();
-        if (p && p.catch) p.catch(e => finish(e));
+        await new Promise<void>((resolve, reject) => {
+          const a = ensureAudio();
+          let settled = false;
+          const finish = (err?: unknown) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            a.onended = null;
+            a.onerror = null;
+            if (pendingAbortRef.current === abortFn) pendingAbortRef.current = null;
+            if (err) reject(err); else resolve();
+          };
+          const abortFn = () => {
+            try { a.pause(); } catch { /* ignore */ }
+            finish(new DOMException('cancelled', 'AbortError'));
+          };
+          pendingAbortRef.current = abortFn;
+          const timer = setTimeout(() => finish(new Error('online audio timeout')), audioTimeout(text, lang, rate));
+          a.onended = () => finish();
+          a.onerror = () => finish(new Error('online audio error'));
+          try {
+            a.pause();
+            a.src = url;
+            try { a.load(); } catch { /* ignore */ }
+            a.playbackRate = Math.max(0.5, Math.min(2, rate || 1));
+            try {
+              (a as unknown as { preservesPitch: boolean }).preservesPitch = true;
+              (a as unknown as { webkitPreservesPitch: boolean }).webkitPreservesPitch = true;
+            } catch { /* ignore */ }
+            const p = a.play();
+            if (p && p.catch) p.catch(e => finish(e));
+          } catch (e) {
+            finish(e);
+          }
+        });
+        return;
       } catch (e) {
-        finish(e);
+        if (isAbortError(e)) throw e;
+        lastErr = e;
+        console.warn('[TTS] 在线语音线路失败，尝试下一条:', lang, url.slice(0, 60), e);
       }
-    });
+    }
+    throw lastErr instanceof Error ? lastErr : new Error('online audio failed');
   }, [ensureAudio]);
 
   // ── 系统语音 ──
@@ -309,7 +373,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       const timer = setTimeout(() => finish(), speechTimeout(text, lang, rate));
       try {
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = lang === 'en' ? 'en-US' : 'zh-CN';
+        u.lang = lang === 'en' ? 'en-US' : lang === 'ja' ? 'ja-JP' : 'zh-CN';
         u.rate = rate;
         const v = pickVoice(lang);
         if (v) u.voice = v;
@@ -384,9 +448,11 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  // 朗读一个单词：英文 ×enRepeat → 中文释义 ×cnRepeat → 例句英文 ×exampleEnRepeat → 例句中文 ×exampleCnRepeat，再按 cycleCount 重复
-  const speakWord = useCallback(async (word: Word, gen: number): Promise<void> => {
-    for (let cycle = 0; cycle < cycleCountRef.current; cycle++) {
+  // 朗读一个单词：英文 ×enRepeat → 日语 ×jaRepeat（仅带日语标注的词）→ 中文释义 ×cnRepeat
+  // → 例句英文 ×exampleEnRepeat → 例句中文 ×exampleCnRepeat，再按 cycles（默认整体循环次数）重复
+  const speakWord = useCallback(async (word: Word, gen: number, cycles?: number): Promise<void> => {
+    const totalCycles = Math.max(1, cycles ?? cycleCountRef.current);
+    for (let cycle = 0; cycle < totalCycles; cycle++) {
       if (cancelRef.current || genRef.current !== gen || !playingRef.current) return;
       // 1) 英文单词
       for (let cr = 0; cr < enRepeatRef.current; cr++) {
@@ -396,9 +462,22 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         if (cancelRef.current || genRef.current !== gen || !playingRef.current) return;
         if (cr < enRepeatRef.current - 1 && !(await wait(320, gen))) return;
       }
+
+      // 2) 日语单词（仅考研红宝书/托业词汇等带日语标注的词）
+      if (word.ja && jaRepeatRef.current > 0) {
+        if (!(await wait(280, gen))) return;
+        const jaSpeak = ((word.jaKana || word.ja).replace(/^[〜～~]+/, '').trim()) || word.ja.trim();
+        for (let cr = 0; cr < jaRepeatRef.current; cr++) {
+          if (cancelRef.current || genRef.current !== gen || !playingRef.current) return;
+          setSpeakingType('ja');
+          await speakSegment(jaSpeak, 'ja', jaRateRef.current, gen);
+          if (cancelRef.current || genRef.current !== gen || !playingRef.current) return;
+          if (cr < jaRepeatRef.current - 1 && !(await wait(320, gen))) return;
+        }
+      }
       if (!(await wait(320, gen))) return;
 
-      // 2) 中文释义
+      // 3) 中文释义
       for (let cr = 0; cr < cnRepeatRef.current; cr++) {
         if (cancelRef.current || genRef.current !== gen || !playingRef.current) return;
         setSpeakingType('zh');
@@ -409,7 +488,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
 
       const ex = word.examples && word.examples.length > 0 ? word.examples[0] : null;
 
-      // 3) 例句英文
+      // 4) 例句英文
       if (ex && exampleEnRepeatRef.current > 0) {
         if (!(await wait(380, gen))) return;
         for (let cr = 0; cr < exampleEnRepeatRef.current; cr++) {
@@ -421,7 +500,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // 4) 例句中文
+      // 5) 例句中文
       if (ex && ex.zh && exampleCnRepeatRef.current > 0) {
         if (!(await wait(320, gen))) return;
         for (let cr = 0; cr < exampleCnRepeatRef.current; cr++) {
@@ -434,9 +513,43 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       }
 
       // 循环之间停顿（非最后一轮）
-      if (cycle < cycleCountRef.current - 1 && !(await wait(380, gen))) return;
+      if (cycle < totalCycles - 1 && !(await wait(380, gen))) return;
     }
   }, [speakSegment, wait]);
+
+  // 完整朗读一个单词的 TTS 顺序一次（收藏记忆复习用，不进入循环播放会话）
+  const speakWordOnce = useCallback(async (word: Word): Promise<void> => {
+    // 中止旧语音
+    genRef.current++;
+    cancelRef.current = true;
+    stopCurrentVoice();
+    cancelRef.current = false;
+    unlockAudio();
+    if (ttsEngineRef.current === 'local') {
+      try { window.speechSynthesis?.resume(); } catch { /* ignore */ }
+    }
+    const gen = genRef.current;
+    playingRef.current = true;
+    setSpeakingType('idle');
+    try {
+      await speakWord(word, gen, 1);
+    } finally {
+      if (genRef.current === gen) {
+        playingRef.current = false;
+        setSpeakingType('idle');
+      }
+    }
+  }, [speakWord, stopCurrentVoice, unlockAudio]);
+
+  // 仅中止当前语音，不清理播放会话（复习页离开/切词时用）
+  const stopSpeech = useCallback(() => {
+    cancelRef.current = true;
+    genRef.current++;
+    stopCurrentVoice();
+    cancelRef.current = false;
+    playingRef.current = false;
+    setSpeakingType('idle');
+  }, [stopCurrentVoice]);
 
   const run = useCallback(async (gen: number) => {
     const w = wordsRef.current;
@@ -518,8 +631,10 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { enRepeatRef.current = enRepeatCount; }, [enRepeatCount]);
   useEffect(() => { cnRepeatRef.current = cnRepeatCount; }, [cnRepeatCount]);
+  useEffect(() => { jaRepeatRef.current = jaRepeatCount; }, [jaRepeatCount]);
   useEffect(() => { enRateRef.current = enRate; }, [enRate]);
   useEffect(() => { cnRateRef.current = cnRate; }, [cnRate]);
+  useEffect(() => { jaRateRef.current = jaRate; }, [jaRate]);
   useEffect(() => {
     ttsEngineRef.current = ttsEngine;
     if (ttsEngine === 'local') warmupVoices();
@@ -647,10 +762,10 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={{
       currentWord, currentIndex, totalWords, unitName, bookId, unitId,
-      isPlaying, hasSession, speakingType, enRepeatCount, cnRepeatCount, enRate, cnRate, ttsEngine,
+      isPlaying, hasSession, speakingType, enRepeatCount, cnRepeatCount, jaRepeatCount, enRate, cnRate, jaRate, ttsEngine,
       exampleEnRepeat, exampleCnRepeat, cycleCount,
-      startPlayback, selectWord, togglePlayPause, stopPlayback,
-      setEnRepeatCount, setCnRepeatCount, setEnRate, setCnRate, setTtsEngine,
+      startPlayback, speakWordOnce, stopSpeech, selectWord, togglePlayPause, stopPlayback,
+      setEnRepeatCount, setCnRepeatCount, setJaRepeatCount, setEnRate, setCnRate, setJaRate, setTtsEngine,
       setExampleEnRepeat, setExampleCnRepeat, setCycleCount,
       savedSession, resumeSession, dismissSavedSession,
     }}>

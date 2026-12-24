@@ -164,6 +164,11 @@ export default function SettingsScreen({ onBooksClick, onFavoritesClick }: Props
 
       {/* 朗读设置 */}
       <div className="section-title">朗读设置</div>
+      <div className="card setting-card" style={{ padding: '10px 14px', background: '#FFF8F3' }}>
+        <div className="setting-desc" style={{ marginBottom: 0, lineHeight: 1.7 }}>
+          朗读顺序：<strong>英语单词 → 日语单词 → 中文释义 → 英语例句 → 中文例句释义</strong>（日语仅在考研红宝书、托业词汇中带标注的词上朗读）
+        </div>
+      </div>
       <div className="card setting-card">
         <div className="setting-label">英文单词朗读次数 🇬🇧</div>
         <div className="setting-desc">每个单词英文发音的朗读次数。当前：{settings.enRepeatCount} 次</div>
@@ -193,6 +198,20 @@ export default function SettingsScreen({ onBooksClick, onFavoritesClick }: Props
       </div>
 
       <div className="card setting-card">
+        <div className="setting-label">日语单词朗读次数 🇯🇵</div>
+        <div className="setting-desc">仅考研红宝书、托业词汇中带日语标注的单词生效，设为 0 则略过日语。当前：{settings.jaRepeatCount} 次</div>
+        <div className="repeat-row">
+          {[0, 1, 2, 3].map(n => (
+            <button
+              key={n}
+              className={`repeat-opt ${settings.jaRepeatCount === n ? 'active' : ''}`}
+              onClick={() => save({ jaRepeatCount: n })}
+            >×{n}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="card setting-card">
         <div className="setting-label">英文朗读速度 🇬🇧</div>
         <div className="setting-desc">当前：{settings.enRate === 1.0 ? '正常' : settings.enRate.toFixed(2) + '×'}</div>
         <div className="repeat-row" style={{ flexWrap: 'wrap', gap: 6 }}>
@@ -215,6 +234,20 @@ export default function SettingsScreen({ onBooksClick, onFavoritesClick }: Props
               key={r}
               className={`repeat-opt ${settings.cnRate === r ? 'active' : ''}`}
               onClick={() => save({ cnRate: r })}
+            >{r}×</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="card setting-card">
+        <div className="setting-label">日语朗读速度 🇯🇵</div>
+        <div className="setting-desc">当前：{settings.jaRate === 1.0 ? '正常' : settings.jaRate.toFixed(2) + '×'}</div>
+        <div className="repeat-row" style={{ flexWrap: 'wrap', gap: 6 }}>
+          {[0.75, 1.0, 1.25, 1.5, 2.0].map(r => (
+            <button
+              key={r}
+              className={`repeat-opt ${settings.jaRate === r ? 'active' : ''}`}
+              onClick={() => save({ jaRate: r })}
             >{r}×</button>
           ))}
         </div>
@@ -266,8 +299,8 @@ export default function SettingsScreen({ onBooksClick, onFavoritesClick }: Props
         <div className="setting-label">语音合成引擎</div>
         <div className="setting-desc">
           {settings.ttsEngine === 'online'
-            ? '当前：在线语音（需联网，英文为美音词典发音，中文为翻译语音；网络失败时自动改用系统语音）'
-            : '当前：系统语音（离线，使用设备自带 TTS 引擎；需系统安装英文与中文语音包）'}
+            ? '当前：在线语音（需联网；英文/中文/日文均自动尝试多线路，失败时自动改用系统语音）'
+            : '当前：系统语音（离线，使用设备自带 TTS 引擎；需系统安装英文、中文与日语语音包）'}
         </div>
         <div className="repeat-row" style={{ marginTop: 8 }}>
           <button
@@ -290,7 +323,7 @@ export default function SettingsScreen({ onBooksClick, onFavoritesClick }: Props
       }}>
         <div className="setting-desc" style={{ lineHeight: 1.8, marginBottom: 0 }}>
           <span style={{ color: '#92400e' }}>
-            <strong>如听不到声音：</strong>1. 在线语音需要联网，可先切换「系统语音」对比。2. 安卓（vivo/小米等）在设置中搜索<strong>「文字转语音输出」</strong>，iPhone 搜索<strong>「朗读内容」</strong>，确认已安装英文与中文语音。3. 媒体音量是否打开、是否处于静音模式。4. 仍无声请<strong>重启设备</strong>或换浏览器打开。
+            <strong>如听不到声音：</strong>1. 在线语音需要联网，可先切换「系统语音」对比。2. 安卓（vivo/小米等）在设置中搜索<strong>「文字转语音输出」</strong>，iPhone 搜索<strong>「朗读内容」</strong>，确认已安装英文、中文与日语语音。3. 媒体音量是否打开、是否处于静音模式。4. 仍无声请<strong>重启设备</strong>或换浏览器打开。
           </span>
         </div>
       </div>
@@ -309,7 +342,7 @@ export default function SettingsScreen({ onBooksClick, onFavoritesClick }: Props
           <span className="import-icon">★</span>
           <div>
             <div className="import-title">我的收藏</div>
-            <div className="import-desc">管理收藏和分级文件夹</div>
+            <div className="import-desc">管理收藏、文件夹与 Anki 式记忆复习</div>
           </div>
         </div>
       </div>
@@ -322,9 +355,11 @@ export default function SettingsScreen({ onBooksClick, onFavoritesClick }: Props
           专为英语学习设计的随身听应用，本地离线可用。
         </div>
         <div className="setting-desc" style={{ lineHeight: 1.8, marginBottom: 4 }}>
-          · 内置《大学英语六级词汇》2345 词、《托福绿宝书》4127 词、《考研红宝书》6105 词、《托业词汇本领书》1191 词<br />
+          · 内置《大学英语六级词汇》2345 词、《托福绿宝书》4127 词、《考研红宝书》6105 词、《托业词汇本领书》1191 词、《柯林斯星级词汇》7956 词<br />
           · 分单元循环播放，支持收藏、文件夹分类与注释<br />
-          · 英文 / 中文朗读次数与语速独立调节<br />
+          · 考研红宝书 / 托业词汇带日语词与假名标注，朗读顺序：英 → 日 → 中 → 英例句 → 中例句<br />
+          · 收藏支持 Anki 式记忆复习（重复 / 认识 / 简单，简单即取消收藏）<br />
+          · 英文 / 中文 / 日文朗读次数与语速独立调节<br />
           · 无需登录，数据保存在本机（{storageMode === 'idb' ? 'IndexedDB' : storageMode === 'local' ? 'localStorage' : '仅本次会话内存'}）
           <br />· 点底部「同步」按钮即可在多台设备间合并数据（需联网）
         </div>
@@ -334,7 +369,7 @@ export default function SettingsScreen({ onBooksClick, onFavoritesClick }: Props
           </div>
         )}
         <div className="setting-desc" style={{ marginTop: 4 }}>
-          词库来源：新东方六级词汇（旧版）/ Anki 托福绿宝书乱序版 / Anki 2024 考研红宝书 / Anki 新托业词汇本领书
+          词库来源：新东方六级词汇（旧版）/ Anki 托福绿宝书乱序版 / Anki 2024 考研红宝书 / Anki 新托业词汇本领书 / Collins 星级词表（已扣除考研、托业重复词）
         </div>
       </div>
     </div>
